@@ -142,7 +142,8 @@ public static class CmsConstants
         public const string HeaderPhoneInputText = "headerPhoneInputText";
         public const string HeaderSocialIconsLabel = "headerSocialIconsLabel";
         public const string HeaderSocialIcons = "headerSocialIcons";
-    
+        public const string EntityName = "entityName";
+        public const string DomainName = "domainName";
 
         // Footer Content tab
         public const string Footer = "footer";

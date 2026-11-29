@@ -111,6 +111,8 @@ public sealed class StartupService(
     {
         TopBarLabel = valueMapper.Text(site, CmsConstants.SiteFields.TopBarLabel, culture),
         LearnMoreCta = valueMapper.Links(site, CmsConstants.SiteFields.LearnMoreCta, culture).FirstOrDefault(),
+        EntityName = valueMapper.Text(site, CmsConstants.SiteFields.EntityName, culture),
+        DomainName = valueMapper.Text(site, CmsConstants.SiteFields.DomainName, culture),
         Navigation = Navigation(site, CmsConstants.SiteFields.Header, culture),
         PrimaryLogo = valueMapper.Media(site, CmsConstants.SiteFields.HeaderPrimaryLogo, culture),
         SecondaryLogo = valueMapper.Media(site, CmsConstants.SiteFields.HeaderSecondaryLogo, culture),

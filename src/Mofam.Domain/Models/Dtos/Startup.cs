@@ -37,6 +37,8 @@ public sealed record HeaderDto
 {
     public string? TopBarLabel { get; init; }
     public LinkDto? LearnMoreCta { get; init; }
+    public string? EntityName { get; init; }
+    public string? DomainName { get; init; }
     public MediaDto? PrimaryLogo { get; init; }
     public MediaDto? SecondaryLogo { get; init; }
     public string? LogoAltText { get; init; }
