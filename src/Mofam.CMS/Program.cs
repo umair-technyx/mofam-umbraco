@@ -96,6 +96,9 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
     };
 });
 
+// Allows deeper page data than the default limit (32).
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.JsonOptions>(options => options.JsonSerializerOptions.MaxDepth = 128);
+
 var corsOptions = new CorsOptions();
 builder.Configuration.GetSection(CorsOptions.SectionName).Bind(corsOptions);
 
