@@ -127,6 +127,9 @@ public sealed class ComponentMapper(
 
         foreach (var property in content.Properties)
         {
+            // A picked item is sent as a card only, without its detail page.
+            if (string.Equals(property.Alias, CmsConstants.Fields.DetailPageComponents, StringComparison.OrdinalIgnoreCase)) continue;
+
             try
             {
                 var value = property.GetValue(culture) ?? property.GetValue(null);
