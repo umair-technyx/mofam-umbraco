@@ -202,6 +202,7 @@ public sealed class StartupService(
     private ScriptsDto BuildScripts(IPublishedContent site, string? culture) => new()
     {
         AccessibilityScript = valueMapper.Text(site, CmsConstants.SiteFields.AccessibilityScript, culture),
+        GtmTagId = valueMapper.Text(site, CmsConstants.SiteFields.GtmTagId, culture),
     };
 
     #endregion

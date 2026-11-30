@@ -105,6 +105,7 @@ public sealed record NewsletterFormDto
 public sealed record ScriptsDto
 {
     public string? AccessibilityScript { get; init; }
+    public string? GtmTagId { get; init; }
 }
 #endregion
 
