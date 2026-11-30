@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Extensions.Options;
 using Mofam.Application.Abstractions;
 using Mofam.Application.Helpers;
@@ -77,9 +76,11 @@ public sealed class FilterService(
     #region Options
 
     // Every published node of the option type, even if nothing uses it.
+    // The order is the order of the nodes in the content tree, so editors sort the options by dragging the nodes.
     private List<FilterValueDto> OptionsFor(List<IPublishedContent> nodes, string? culture)
     {
-        var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var options = new List<FilterValueDto>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var node in nodes)
         {
@@ -90,26 +91,11 @@ public sealed class FilterService(
             // Because of this, the check below is required.
             if (string.IsNullOrWhiteSpace(label)) continue;
 
-            options.TryAdd(node.Key.ToString(), label);
+            var key = node.Key.ToString();
+            if (seen.Add(key)) options.Add(new FilterValueDto { Key = key, Value = label });
         }
 
-        return options
-            .OrderBy(o => o.Value, SortComparer(culture))
-            .Select(o => new FilterValueDto { Key = o.Key, Value = o.Value })
-            .ToList();
-    }
-
-    // Sorts by the rules of the requested culture (for example Arabic), not the server's language.
-    private static StringComparer SortComparer(string? culture)
-    {
-        try
-        {
-            return StringComparer.Create(CultureInfo.GetCultureInfo(culture ?? string.Empty), ignoreCase: true);
-        }
-        catch (CultureNotFoundException)
-        {
-            return StringComparer.InvariantCultureIgnoreCase;
-        }
+        return options;
     }
 
     #endregion

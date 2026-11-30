@@ -63,6 +63,9 @@ public static class CmsConstants
         public const string AdminEmail = "adminEmail";
         public const string ContactUsSendEmail = "contactUsSendEmail";
         public const string NewsletterSendEmail = "newsletterSendEmail";
+        public const string IncludePages = "includePages";
+        public const string IsService = "isService";
+        public const string Category = "category";
         public const string UserEmailHtml = "userEmailHtml";
     }
 

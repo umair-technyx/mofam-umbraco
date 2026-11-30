@@ -16,6 +16,8 @@ public sealed class SiteSearchService(
     IExamineManager examineManager,
     IPublishedContentQuery contentQuery,
     IPageMapper pageMapper,
+    ISiteRootResolver siteRootResolver,
+    IPropertyValueMapper valueMapper,
     ILogger logger) : ISiteSearchService
 {
     public SearchResultsDto Search(SearchRequest request)
@@ -44,7 +46,10 @@ public sealed class SiteSearchService(
 
         try
         {
-            var query = BuildQuery(index.Searcher, request, contentTypes);
+            var includePages = contentTypes.Contains(CmsConstants.ContentTypes.Service, StringComparer.OrdinalIgnoreCase)
+                               && IsIncludePagesEnabled(request.Culture);
+
+            var query = BuildQuery(index.Searcher, request, contentTypes, includePages);
             if (query is null)
             {
                 // A filter had only values that are not GUIDs, so nothing can match it.
@@ -99,10 +104,19 @@ public sealed class SiteSearchService(
             : null;
     }
 
+    private bool IsIncludePagesEnabled(string? culture)
+    {
+        var settingsRoot = siteRootResolver.GetRoot(CmsConstants.RootAlias.Settings);
+        var settings = settingsRoot is null ? null : siteRootResolver.FindChild(settingsRoot, CmsConstants.ContentTypes.WebsiteSettings);
+
+        return settings is not null && valueMapper.Raw(settings, CmsConstants.Fields.IncludePages, culture) is true;
+    }
+
     private IBooleanOperation? BuildQuery(
         ISearcher searcher,
         SearchRequest request,
-        string[] contentTypes)
+        string[] contentTypes,
+        bool includePages)
     {
         var query = searcher.CreateQuery(IndexTypes.Content);
 
@@ -111,13 +125,24 @@ public sealed class SiteSearchService(
             ? SearchConstants.PublishedField
             : $"{SearchConstants.PublishedField}_{request.Culture}";
 
-        IBooleanOperation op = contentTypes.Length > 0
-            ? query.GroupedOr([SearchConstants.NodeTypeAliasField], contentTypes)
+        string[] types = includePages && !contentTypes.Contains(CmsConstants.ContentTypes.Page, StringComparer.OrdinalIgnoreCase)
+            ? [.. contentTypes, CmsConstants.ContentTypes.Page]
+            : contentTypes;
+
+        IBooleanOperation op = types.Length > 0
+            ? query.GroupedOr([SearchConstants.NodeTypeAliasField], types)
             : query.Field(publishedField, "y");
 
-        if (contentTypes.Length > 0)
+        if (types.Length > 0)
         {
             op = op.And().Field(publishedField, "y");
+        }
+
+        if (includePages)
+        {
+            op = op.AndNot(pages => pages
+                .Field(SearchConstants.NodeTypeAliasField, CmsConstants.ContentTypes.Page)
+                .Not().GroupedOr(CommonHelper.ExpandForCulture([CmsConstants.Fields.IsService], request.Culture), "1"));
         }
 
         if (!string.IsNullOrWhiteSpace(request.Query) && SearchConstants.SearchableFields.Length > 0)
@@ -151,7 +176,11 @@ public sealed class SiteSearchService(
                 var guids = FilterValues(clean);
                 if (guids.Length == 0) return null;
 
-                op = op.And().GroupedOr(CommonHelper.ExpandForCulture([field], request.Culture), guids);
+                string[] fields = includePages && field.Equals(CmsConstants.Fields.Categories, StringComparison.OrdinalIgnoreCase)
+                    ? [field, CmsConstants.Fields.Category]
+                    : [field];
+
+                op = op.And().GroupedOr(CommonHelper.ExpandForCulture(fields, request.Culture), guids);
             }
         }
 
