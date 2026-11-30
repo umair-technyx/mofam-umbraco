@@ -161,6 +161,7 @@ public static class CmsConstants
 
         // Scripts Content tab
         public const string AccessibilityScript = "accessibilityScript";
+        public const string GtmTagId = "gtmTagId";
 
         // Global Search Content tab
         public const string HelpLinks = "helpLinks";
