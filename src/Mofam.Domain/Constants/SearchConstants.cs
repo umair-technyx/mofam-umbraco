@@ -37,7 +37,8 @@ public static class SearchConstants
         CmsConstants.ContentTypes.Media,
         CmsConstants.ContentTypes.News,
         CmsConstants.ContentTypes.Story,
-        CmsConstants.ContentTypes.Leader
+        CmsConstants.ContentTypes.Leader,
+        CmsConstants.ContentTypes.Provider
     ];
 
     // Content types whose nodes are the options of the "year" filter. The node title is the year ("2026").
@@ -82,6 +83,11 @@ public static class SearchConstants
             [
                 new FilterSource(CmsConstants.Fields.Categories, CmsConstants.ContentTypes.NewsCategory),
                 new FilterSource(CmsConstants.Fields.Year, CmsConstants.ContentTypes.NewsYearCategory),
+            ],
+            [CmsConstants.ContentTypes.Provider] =
+            [
+                new FilterSource(CmsConstants.Fields.ProviderCategory, CmsConstants.ContentTypes.ProviderCategory),
+                new FilterSource(CmsConstants.Fields.ProviderLocation, CmsConstants.ContentTypes.ProviderLocationCategory),
             ],
         };
 

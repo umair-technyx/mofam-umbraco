@@ -250,11 +250,13 @@ public sealed class StartupService(
         }
     }
 
-    // en: 24/03/2026 06:41 PM    ar: ٢٤/٠٣/٢٠٢٦ ٠٦:٤١ م
+    // en: 24/03/2026    ar: ٢٤/٠٣/٢٠٢٦
     private static string FormatDate(DateTime date, string? culture)
     {
         var isArabic = string.Equals(culture, CmsConstants.Cultures.Arabic, StringComparison.OrdinalIgnoreCase);
-        var text = date.ToString("dd/MM/yyyy hh:mm tt", CultureInfo.GetCultureInfo(isArabic ? CmsConstants.Cultures.Arabic : CmsConstants.Cultures.English));
+        // The UAE version of the culture (en-AE, ar-AE) uses the Gregorian calendar. Plain "ar" would give the Hijri calendar.
+        var language = isArabic ? CmsConstants.Cultures.Arabic : CmsConstants.Cultures.English;
+        var text = date.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo($"{language}-AE"));
 
         // The Arabic culture adds hidden direction marks (U+200F / U+200E) around "/". Remove them.
         text = text.Replace("‏", string.Empty).Replace("‎", string.Empty);
