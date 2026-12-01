@@ -21,6 +21,9 @@ public static class CmsConstants
         public const string Story = "story";
         public const string Leader = "leader";
         public const string Media = "media";
+        public const string Provider = "provider";
+        public const string ProviderCategory = "providerCategory";
+        public const string ProviderLocationCategory = "providerLocationCategory";
         public const string ServiceCategory = "serviceCategory";
         public const string MediaCategory = "mediaCategory";
         public const string ResourceCategory = "resourceCategory";
@@ -53,6 +56,8 @@ public static class CmsConstants
         public const string Title = "title";
         public const string Description = "description";
         public const string Categories = "categories";
+        public const string ProviderCategory = "providerCategory";
+        public const string ProviderLocation = "providerLocation";
         public const string Year = "year";
         public const string MediaSection = "mediaSection";
         public const string MediaItems = "mediaItems";
@@ -80,8 +85,6 @@ public static class CmsConstants
         public const string Description = "description";
         public const string Tags = "tags";
         public const string BackgroundDecoration = "backgroundDecoration";
-
-        // The "Hide CTA" toggle of the node (the "Card Settings" composition). On: the card has no CTA.
         public const string HideCta = "hideCta";
     }
 
