@@ -34,6 +34,7 @@ public sealed class ServiceComposer : IComposer
         builder.Services.AddScoped<ISiteSearchService, SiteSearchService>();
         builder.Services.AddScoped<IGlobalSearchService, GlobalSearchService>();
         builder.Services.AddScoped<IFilterService, FilterService>();
+        builder.Services.AddScoped<ISitemapService, SitemapService>();
         builder.Services.AddScoped<IDatabaseConnectivityService, DatabaseConnectivityService>();
 
         // Builds the URL of every node from its slug and its place in the tree, so a link picked from the CMS has the front end shape.

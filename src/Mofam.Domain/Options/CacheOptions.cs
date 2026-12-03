@@ -36,7 +36,11 @@ public sealed class CacheOptions
     /// <summary>The Contact Us admin email and templates. Also cleared when content is published.</summary>
     public int ContactConfigSeconds { get; set; } = 300;
 
+    /// <summary>The sitemap. Also cleared when content is published.</summary>
+    public int SitemapSeconds { get; set; } = 300;
+
     public TimeSpan SiteRoot => TimeSpan.FromSeconds(SiteRootSeconds);
+    public TimeSpan Sitemap => TimeSpan.FromSeconds(SitemapSeconds);
     public TimeSpan Filters => TimeSpan.FromSeconds(FilterSeconds);
     public TimeSpan Page => TimeSpan.FromSeconds(PageSeconds);
     public TimeSpan PageNotFound => TimeSpan.FromSeconds(PageNotFoundSeconds);
