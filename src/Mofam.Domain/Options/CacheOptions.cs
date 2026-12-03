@@ -39,7 +39,11 @@ public sealed class CacheOptions
     /// <summary>The sitemap. Also cleared when content is published.</summary>
     public int SitemapSeconds { get; set; } = 300;
 
+    /// <summary>The list that finds a page by its slug. Also cleared when content is published.</summary>
+    public int SlugMapSeconds { get; set; } = 300;
+
     public TimeSpan SiteRoot => TimeSpan.FromSeconds(SiteRootSeconds);
+    public TimeSpan SlugMap => TimeSpan.FromSeconds(SlugMapSeconds);
     public TimeSpan Sitemap => TimeSpan.FromSeconds(SitemapSeconds);
     public TimeSpan Filters => TimeSpan.FromSeconds(FilterSeconds);
     public TimeSpan Page => TimeSpan.FromSeconds(PageSeconds);
