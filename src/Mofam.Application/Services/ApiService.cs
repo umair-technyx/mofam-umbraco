@@ -1,5 +1,3 @@
-using Examine;
-using Examine.Search;
 using Microsoft.Extensions.Options;
 using Mofam.Application.Abstractions;
 using Mofam.Application.Helpers;
@@ -11,13 +9,11 @@ using Serilog;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Strings;
-using Umbraco.Cms.Infrastructure.Examine;
 using Umbraco.Extensions;
 
 namespace Mofam.Application.Services;
 
 public sealed class ApiService(
-    IExamineManager examineManager,
     IPublishedContentQuery contentQuery,
     IPageMapper pageMapper,
     IShortStringHelper shortStringHelper,
@@ -28,6 +24,7 @@ public sealed class ApiService(
 {
     private const string CacheKeyPrefix = "mofam:page:";
     private const string MissKeyPrefix = "mofam:page-miss:";
+    private const string SlugMapKeyPrefix = "mofam:slugs:";
 
     #region Get page
 
@@ -37,7 +34,7 @@ public sealed class ApiService(
         var cacheKey = $"{CacheKeyPrefix}{contentTypeAlias.ToLowerInvariant()}:{culture?.ToLowerInvariant()}:{CommonHelper.NormaliseSlug(slug, shortStringHelper)}";
         var missKey = $"{MissKeyPrefix}{cacheKey}";
 
-        // A page that was not found a moment ago is not searched for again.
+        // A page that was not found a moment ago is not looked up again.
         if (cachePolicy.TryGet<object>(missKey, out _)) return null;
 
         // The page cache is linked to a shared token, so a publish in the CMS clears all pages at once.
@@ -50,9 +47,8 @@ public sealed class ApiService(
             () => BuildPage(contentTypeAlias, slug, culture),
             token);
 
-        // Only short slugs are remembered, so a very long made-up slug cannot fill the memory. A publish
-        // clears the entry through the token. If the page is asked for before the index has caught up with the
-        // publish, it stays not found until the remembered time has passed.
+        // Only short slugs are remembered, so a very long made-up slug cannot fill the memory.
+        // A publish clears the entry through the token.
         if (page is null && slug.Length <= GeneralConstants.MaxRememberedSlugLength)
         {
             cachePolicy.Set<object>(missKey, true, cacheOptions.Value.PageNotFound, token);
@@ -65,9 +61,11 @@ public sealed class ApiService(
 
     #region Build page
 
-    // Finds a page by content type and slug using the Examine index, the same way the search does.
-    // The index finds the node wherever it is in the tree, so moving a node in the CMS does not break this.
-    private PageDto? BuildPage(string pageContentTypeAlias, string slug, string? culture)
+    // Finds a page by content type and slug in the published content cache, not in Examine.
+    // The published cache is ready as soon as the app runs and a publish updates it at once, but the Examine index
+    // is empty on a new pod for a few minutes and is a little behind after a publish. A page must not be a 404 for that.
+    // The slug map finds the node wherever it is in the tree, so moving a node in the CMS does not break this.
+    private PageDto? BuildPage(string contentTypeAlias, string slug, string? culture)
     {
         using var tracer = new FunctionTracer(loginfile: true);
 
@@ -76,56 +74,30 @@ public sealed class ApiService(
             var wanted = CommonHelper.NormaliseSlug(slug, shortStringHelper);
             if (wanted is null) return null;
 
-            if (!examineManager.TryGetIndex(SearchConstants.IndexName, out var index))
-            {
-                logger.Warning(
-                    "Examine index {IndexName} is not available — cannot resolve {ContentType}/{Slug}",
-                    SearchConstants.IndexName, pageContentTypeAlias, slug);
-                return null;
-            }
-
-            var publishedField = string.IsNullOrWhiteSpace(culture)
-                ? SearchConstants.PublishedField
-                : $"{SearchConstants.PublishedField}_{culture}";
-
-            var matches = index.Searcher.CreateQuery(IndexTypes.Content)
-                .Field(SearchConstants.NodeTypeAliasField, pageContentTypeAlias)
-                .And().Field(publishedField, "y")
-                .And().GroupedOr(CommonHelper.ExpandForCulture([CmsConstants.Fields.Slug], culture), [wanted])
-                .Execute()
-                .ToList();
-
-            if (matches.Count == 0) return null;
+            if (!SlugMap(culture).TryGetValue(MapKey(contentTypeAlias, wanted), out var nodeKeys)) return null;
 
             IPublishedContent? matchedContent = null;
-            var exactMatchesCount = 0;
+            var matchesCount = 0;
 
-            foreach (var match in matches)
+            foreach (var nodeKey in nodeKeys)
             {
-                if (!int.TryParse(match.Id, out var nodeId)) continue;
+                var candidate = contentQuery.Content(nodeKey);
 
-                var candidate = contentQuery.Content(nodeId);
-
-                // The index can be a little behind the published cache (for example, a page was just
-                // unpublished), so check the node is still published.
+                // The map is rebuilt on a publish, but check the node is still published.
                 if (candidate is null || !candidate.IsPublished(culture)) continue;
 
-                var candidateSlug = GetContentSlug(candidate, culture);
-                if (string.Equals(candidateSlug, wanted, StringComparison.OrdinalIgnoreCase))
-                {
-                    exactMatchesCount++;
-                    matchedContent ??= candidate;
-                }
+                matchesCount++;
+                matchedContent ??= candidate;
             }
 
             if (matchedContent is null) return null;
 
             // Umbraco does not check that a custom slug field is unique, so two nodes can share a slug.
-            if (exactMatchesCount > 1)
+            if (matchesCount > 1)
             {
                 logger.Warning(
                     "Duplicate slug '{Slug}' on {Count} '{ContentType}' nodes for culture {Culture} — serving the first",
-                    wanted, exactMatchesCount, pageContentTypeAlias, culture);
+                    wanted, matchesCount, contentTypeAlias, culture);
             }
 
             // Detail mode: everything, including detailPageComponents and SEO.
@@ -136,26 +108,73 @@ public sealed class ApiService(
             logger.Error(
                 ex,
                 "GetPageBySlug failed. PageContentTypeAlias={PageContentTypeAlias}, Slug={Slug}, Culture={Culture}",
-                pageContentTypeAlias, slug, culture);
+                contentTypeAlias, slug, culture);
             throw;
         }
     }
 
-    private string? GetContentSlug(IPublishedContent content, string? culture)
+    #endregion
+
+    #region Slug map
+
+    // The nodes that are published in the culture, by content type and slug. It is cached and linked to the publish
+    // token, so a publish rebuilds it on the next request.
+    private Dictionary<string, List<Guid>> SlugMap(string? culture)
     {
-        var rawSlug = (content.GetProperty(CmsConstants.Fields.Slug)?.GetValue(culture)
-                       ?? content.GetProperty(CmsConstants.Fields.Slug)?.GetValue(null))?.ToString();
+        var token = pageCacheToken.Token;
 
-        var normalized = CommonHelper.NormaliseSlug(rawSlug, shortStringHelper);
-        if (!string.IsNullOrEmpty(normalized)) return normalized;
+        return cachePolicy.GetOrCreate(
+                   $"{SlugMapKeyPrefix}{culture?.ToLowerInvariant()}",
+                   cacheOptions.Value.SlugMap,
+                   () => BuildSlugMap(culture),
+                   token)
+               ?? [];
+    }
 
-        if (culture is not null && content.Cultures.TryGetValue(culture, out var cultureInfo))
+    private Dictionary<string, List<Guid>> BuildSlugMap(string? culture)
+    {
+        var map = new Dictionary<string, List<Guid>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var root in contentQuery.ContentAtRoot())
         {
-            return CommonHelper.NormaliseSlug(cultureInfo.UrlSegment, shortStringHelper);
+            Collect(root);
         }
 
-        var fallbackSegment = content.Cultures.Values.FirstOrDefault()?.UrlSegment;
-        return CommonHelper.NormaliseSlug(fallbackSegment, shortStringHelper);
+        return map;
+
+        void Collect(IPublishedContent node)
+        {
+            if (node.IsPublished(culture) && SlugOf(node, culture) is { } nodeSlug)
+            {
+                var key = MapKey(node.ContentType.Alias, nodeSlug);
+
+                if (!map.TryGetValue(key, out var keys))
+                {
+                    map[key] = keys = [];
+                }
+
+                keys.Add(node.Key);
+            }
+
+            // Children is obsolete. See SiteRootResolver for the Umbraco 18 note.
+#pragma warning disable CS0618
+            foreach (var child in node.Children)
+#pragma warning restore CS0618
+            {
+                Collect(child);
+            }
+        }
+    }
+
+    private static string MapKey(string contentTypeAlias, string slug) => $"{contentTypeAlias}|{slug}";
+
+    // The slug field of the node (the value of the culture, or the one of all cultures). Null when the node has no slug.
+    private string? SlugOf(IPublishedContent node, string? culture)
+    {
+        var property = node.GetProperty(CmsConstants.Fields.Slug);
+        var raw = (property?.GetValue(culture) ?? property?.GetValue(null))?.ToString();
+
+        return CommonHelper.NormaliseSlug(raw, shortStringHelper);
     }
 
     #endregion
