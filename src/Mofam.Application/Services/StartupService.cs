@@ -203,6 +203,7 @@ public sealed class StartupService(
     {
         AccessibilityScript = valueMapper.Text(site, CmsConstants.SiteFields.AccessibilityScript, culture),
         GtmTagId = valueMapper.Text(site, CmsConstants.SiteFields.GtmTagId, culture),
+        ChatbotScript = valueMapper.Text(site, CmsConstants.SiteFields.ChatbotScript, culture),
     };
 
     #endregion
