@@ -106,6 +106,7 @@ public sealed record ScriptsDto
 {
     public string? AccessibilityScript { get; init; }
     public string? GtmTagId { get; init; }
+    public string? ChatbotScript { get; init; }
 }
 #endregion
 
