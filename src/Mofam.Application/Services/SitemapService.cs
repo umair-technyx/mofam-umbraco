@@ -15,6 +15,7 @@ namespace Mofam.Application.Services;
 
 public sealed class SitemapService(
     IPublishedContentQuery contentQuery,
+    IVariationContextAccessor variationContextAccessor,
     IPublishedUrlProvider urlProvider,
     IPropertyValueMapper valueMapper,
     ICachePolicy cachePolicy,
@@ -44,6 +45,13 @@ public sealed class SitemapService(
     private SitemapListDto Build(string? culture)
     {
         var entries = new List<SitemapEntryDto>();
+
+        // Children lists only the nodes published in the culture of the current request (en by default for the API),
+        // so set the requested culture first, or the Arabic sitemap misses pages published only in Arabic.
+        if (!string.IsNullOrWhiteSpace(culture))
+        {
+            variationContextAccessor.VariationContext = new VariationContext(culture);
+        }
 
         foreach (var root in contentQuery.ContentAtRoot())
         {

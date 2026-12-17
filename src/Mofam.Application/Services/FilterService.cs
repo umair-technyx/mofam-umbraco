@@ -14,6 +14,7 @@ namespace Mofam.Application.Services;
 
 public sealed class FilterService(
     IPublishedContentQuery contentQuery,
+    IVariationContextAccessor variationContextAccessor,
     IPropertyValueMapper valueMapper,
     ICachePolicy cachePolicy,
     PageCacheToken pageCacheToken,
@@ -112,6 +113,13 @@ public sealed class FilterService(
         foreach (var alias in contentTypeAliases)
         {
             results[alias] = [];
+        }
+
+        // Children lists only the nodes published in the culture of the current request (en by default for the API),
+        // so set the requested culture first, or the Arabic filters miss options published only in Arabic.
+        if (!string.IsNullOrWhiteSpace(culture))
+        {
+            variationContextAccessor.VariationContext = new VariationContext(culture);
         }
 
         foreach (var root in contentQuery.ContentAtRoot())
