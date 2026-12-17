@@ -15,6 +15,7 @@ namespace Mofam.Application.Services;
 
 public sealed class ApiService(
     IPublishedContentQuery contentQuery,
+    IVariationContextAccessor variationContextAccessor,
     IPageMapper pageMapper,
     IShortStringHelper shortStringHelper,
     ICachePolicy cachePolicy,
@@ -134,6 +135,13 @@ public sealed class ApiService(
     private Dictionary<string, List<Guid>> BuildSlugMap(string? culture)
     {
         var map = new Dictionary<string, List<Guid>>(StringComparer.OrdinalIgnoreCase);
+
+        // Children lists only the nodes published in the culture of the current request. For an API request that is the
+        // default culture (en), so set the requested culture first, or a page published only in Arabic is not found.
+        if (!string.IsNullOrWhiteSpace(culture))
+        {
+            variationContextAccessor.VariationContext = new VariationContext(culture);
+        }
 
         foreach (var root in contentQuery.ContentAtRoot())
         {
