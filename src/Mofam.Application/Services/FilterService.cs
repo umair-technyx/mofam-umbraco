@@ -44,7 +44,9 @@ public sealed class FilterService(
         try
         {
             // Linked to the publish token, so a new or changed category shows at once after publish.
-            return cachePolicy.GetOrCreate(cacheKey, cacheOptions.Value.Filters, () =>
+            // Empty filters are returned but not cached, so a result built while the content cache was not ready is not kept.
+            FilterDataDto? built = null;
+            var cached = cachePolicy.GetOrCreate(cacheKey, cacheOptions.Value.Filters, () =>
             {
                 // Scan the content tree once for all option types, not once per filter group.
                 var nodesByType = PublishedItemsOfTypes(sources.Select(s => s.ItemContentTypeAlias), culture);
@@ -58,12 +60,16 @@ public sealed class FilterService(
                     .Where(group => group.Values.Count > 0)
                     .ToList();
 
-                return new FilterDataDto
+                built = new FilterDataDto
                 {
                     ContentType = contentType,
                     Filters = filters,
                 };
+
+                return filters.Count > 0 ? built : null;
             }, pageCacheToken.Token);
+
+            return cached ?? built;
         }
         catch (Exception ex)
         {

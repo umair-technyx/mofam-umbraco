@@ -32,8 +32,15 @@ public sealed class SitemapService(
         try
         {
             // Linked to the publish token, so a publish clears it at once.
-            return cachePolicy.GetOrCreate(
-                $"{CacheKeyPrefix}{culture}", cacheOptions.Value.Sitemap, () => Build(culture), pageCacheToken.Token);
+            // An empty sitemap is returned but not cached, so one built while the content cache was not ready is not kept.
+            SitemapListDto? built = null;
+            var cached = cachePolicy.GetOrCreate(
+                $"{CacheKeyPrefix}{culture}",
+                cacheOptions.Value.Sitemap,
+                () => (built = Build(culture)).Total > 0 ? built : null,
+                pageCacheToken.Token);
+
+            return cached ?? built;
         }
         catch (Exception ex)
         {
