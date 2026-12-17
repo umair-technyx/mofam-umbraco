@@ -14,6 +14,8 @@
     <!-- Azure Key Vault -->
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.13" />
+    <!-- Comes in through Microsoft.IdentityModel.Tokens (login tokens). Pinned to a version without CVE-2026-128145. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
 
     <!-- Google reCAPTCHA Enterprise -->
