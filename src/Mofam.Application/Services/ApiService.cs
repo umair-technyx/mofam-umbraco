@@ -127,7 +127,9 @@ public sealed class ApiService(
         return cachePolicy.GetOrCreate(
                    $"{SlugMapKeyPrefix}{culture?.ToLowerInvariant()}",
                    cacheOptions.Value.SlugMap,
-                   () => BuildSlugMap(culture),
+                   // An empty map is not cached (null is never cached), so a map built while the content cache was not
+                   // ready does not make every page a 404 for the whole cache time. The next request builds it again.
+                   () => BuildSlugMap(culture) is { Count: > 0 } map ? map : null,
                    token)
                ?? [];
     }
